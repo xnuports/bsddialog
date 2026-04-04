@@ -1,7 +1,7 @@
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
  *
- * Copyright (c) 2022-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2022-2026 Alfonso Sabato Siciliano
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -278,7 +278,6 @@ print_calendar(struct bsddialog_conf *conf, WINDOW *win, int yy, int mm, int dd,
 	wd = week_day(yy, mm, 1);
 	for (i = 1; i <= ndays; i++) {
 		x = 5 + (4 * wd); /* x has to be 6 with week number */
-		wmove(win, y, x);
 		mvwprintw(win, y, x, "%2d", i);
 		if (i == dd) {
 			wattron(win, t.menu.f_namecolor);
