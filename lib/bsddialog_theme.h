@@ -1,7 +1,7 @@
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
  *
- * Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2021-2026 Alfonso Sabato Siciliano
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -91,6 +91,10 @@ struct bsddialog_theme {
 		int f_shortcutcolor;
 		int shortcutcolor;
 	} button;
+	struct {
+		int f_color;
+		int color;
+	} spinbox;
 };
 
 enum bsddialog_default_theme {

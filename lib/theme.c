@@ -1,7 +1,7 @@
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
  *
- * Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2021-2026 Alfonso Sabato Siciliano
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -99,7 +99,10 @@ static struct bsddialog_theme blackwhite = {
 	.button.f_color         = BLACK,
 	.button.color           = WHITE,
 	.button.f_shortcutcolor = BLACK | A_UNDERLINE | A_BOLD,
-	.button.shortcutcolor   = WHITE | A_UNDERLINE | A_BOLD
+	.button.shortcutcolor   = WHITE | A_UNDERLINE | A_BOLD,
+
+	.spinbox.f_color = WHITE,
+	.spinbox.color   = BLACK
 };
 
 static struct bsddialog_theme flat = {
@@ -148,7 +151,10 @@ static struct bsddialog_theme flat = {
 	.button.f_color         = GET_COLOR(COLOR_YELLOW, COLOR_BLUE)  | A_BOLD,
 	.button.color           = GET_COLOR(COLOR_BLACK,  COLOR_WHITE),
 	.button.f_shortcutcolor = GET_COLOR(COLOR_WHITE,  COLOR_BLUE)  | A_BOLD,
-	.button.shortcutcolor   = GET_COLOR(COLOR_RED,    COLOR_WHITE) | A_BOLD
+	.button.shortcutcolor   = GET_COLOR(COLOR_RED,    COLOR_WHITE) | A_BOLD,
+
+	.spinbox.f_color = GET_COLOR(COLOR_WHITE, COLOR_BLUE),
+	.spinbox.color   = GET_COLOR(COLOR_BLACK, COLOR_WHITE)
 };
 
 static void
@@ -200,6 +206,9 @@ set_theme(struct bsddialog_theme *dst, struct bsddialog_theme *src)
 	dst->button.color           = src->button.color;
 	dst->button.f_shortcutcolor = src->button.f_shortcutcolor;
 	dst->button.shortcutcolor   = src->button.shortcutcolor;
+
+	dst->spinbox.f_color = src->spinbox.f_color;
+	dst->spinbox.color   = src->spinbox.color;
 
 	bkgd(dst->screen.color);
 }

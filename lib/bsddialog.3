@@ -1,5 +1,5 @@
 .\"
-.\" Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+.\" Copyright (c) 2021-2026 Alfonso Sabato Siciliano
 .\"
 .\" Redistribution and use in source and binary forms, with or without
 .\" modification, are permitted provided that the following conditions
@@ -22,7 +22,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd June 22, 2025
+.Dd April 6, 2026
 .Dt BSDDIALOG 3
 .Os
 .Sh NAME
@@ -989,6 +989,10 @@ struct bsddialog_theme {
 		int f_shortcutcolor;
 		int shortcutcolor;
 	} button;
+	struct {
+		int f_color;
+		int color;
+	} spinbox;
 };
 .Ed
 .Pp
@@ -1204,3 +1208,6 @@ library first appeared in
 .Nm bsddialog
 was written by
 .An Alfonso Sabato Siciliano Aq Mt asiciliano@FreeBSD.org .
+The theming enhancements and new themes were sponsored by
+.An The FreeBSD Foundation
+as part of the Vision Accessibility project.
