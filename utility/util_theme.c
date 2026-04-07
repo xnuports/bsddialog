@@ -1,7 +1,7 @@
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
  *
- * Copyright (c) 2022-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2022-2026 Alfonso Sabato Siciliano
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -42,7 +42,7 @@
 static struct bsddialog_theme t;
 static char title[1024];
 
-#define NPROPERTY  41
+#define NPROPERTY  43
 #define NCOLOR      8
 #define NATTR       6
 
@@ -137,6 +137,10 @@ static struct property p[NPROPERTY] = {
 	{"\n# Bar of --gauge, --mixedgauge, --pause, --rangebox\n",
 	    "theme.bar.f_color", COLOR, &t.bar.f_color},
 	{"", "theme.bar.color", COLOR, &t.bar.color},
+
+	{"\n# Spinbox of --calendar, --datebox, --timebox\n",
+	    "theme.spinbox.f_color", COLOR, &t.spinbox.f_color},
+	{"", "theme.spinbox.color", COLOR, &t.spinbox.color},
 
 	{"\n# Buttons\n",
 	    "theme.button.minmargin", UINT, &t.button.minmargin},
@@ -420,6 +424,9 @@ void bikeshed(struct bsddialog_conf *conf)
 
 	t.bar.f_color = bsddialog_color(col[5], col[3], 0);
 	t.bar.color   = bsddialog_color(col[3], col[5], 0);
+
+	t.spinbox.f_color = bsddialog_color(col[2], col[3], 0);
+	t.spinbox.color = bsddialog_color(col[0], col[5], 0);
 
 	t.button.minmargin       = 1,
 	t.button.maxmargin       = 5,
