@@ -177,12 +177,13 @@ void savetheme(const char *file)
 
 	fprintf(fp, "### bsddialog theme - %s\n", ctime(&clock));
 
-	fputs("# Colors: ", fp);
-	fputs("black red green yellow blue magenta cyan white.\n", fp);
-	fputs("# Attributes: ", fp);
-	fputs("bold reverse underline blink halfbright highlight.\n", fp);
-	fputs("# f_* refers to focus for an element with selected or ", fp);
-	fputs("unselected state.\n\n", fp);
+	fputs("## Settings\n", fp);
+	fputs("# Available colors: ", fp);
+	fputs("black, red, green, yellow, blue, magenta, cyan, white.\n", fp);
+	fputs("# Available attributes: ", fp);
+	fputs("bold, reverse, underline, blink, halfbright, highlight.\n", fp);
+	fputs("# Prefix f_* indicates the focused state of an element, ", fp);
+	fputs("whether selected or not.\n\n", fp);
 
 	fprintf(fp, "version %s\n", LIBBSDDIALOG_VERSION);
 
