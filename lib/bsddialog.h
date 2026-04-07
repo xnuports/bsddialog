@@ -30,7 +30,7 @@
 
 #include <stdbool.h>
 
-#define LIBBSDDIALOG_VERSION     "1.1.2"
+#define LIBBSDDIALOG_VERSION     "1.2-wip"
 
 /* Return values */
 #define BSDDIALOG_ERROR          -1
