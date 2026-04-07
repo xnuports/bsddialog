@@ -242,14 +242,12 @@ drawsquare(struct bsddialog_conf *conf, WINDOW *win, enum elevation elev,
 		wattroff(win, t.dialog.arrowcolor);
 	}
 
-	if (focus)
-		wattron(win, t.menu.f_namecolor);
+	wattron(win, focus ? t.spinbox.f_color : t.spinbox.color);
 	if (strchr(fmt, 's') != NULL)
 		mvwprintw(win, 1, 1, fmt, m[value - 1]);
 	else
 		mvwprintw(win, 1, 1, fmt, value);
-	if (focus)
-		wattroff(win, t.menu.f_namecolor);
+	wattroff(win, focus ? t.spinbox.f_color : t.spinbox.color);
 
 	wnoutrefresh(win);
 }
@@ -278,12 +276,9 @@ print_calendar(struct bsddialog_conf *conf, WINDOW *win, int yy, int mm, int dd,
 	wd = week_day(yy, mm, 1);
 	for (i = 1; i <= ndays; i++) {
 		x = 5 + (4 * wd); /* x has to be 6 with week number */
+		wattron(win, i == dd ? t.spinbox.f_color : t.spinbox.color);
 		mvwprintw(win, y, x, "%2d", i);
-		if (i == dd) {
-			wattron(win, t.menu.f_namecolor);
-			mvwprintw(win, y, x, "%2d", i);
-			wattroff(win, t.menu.f_namecolor);
-		}
+		wattroff(win, i == dd ? t.spinbox.f_color : t.spinbox.color);
 		wd++;
 		if (wd > 6) {
 			wd = 0;
