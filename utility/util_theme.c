@@ -93,7 +93,7 @@ static struct namevalue attr[NATTR] = {
 };
 
 static struct property p[NPROPERTY] = {
-	{"\n#Terminal\n", "theme.screen.color", COLOR, &t.screen.color},
+	{"\n# Terminal\n", "theme.screen.color", COLOR, &t.screen.color},
 
 	{"\n# Shadow\n",
 	    "theme.shadow.color", COLOR, &t.shadow.color},
