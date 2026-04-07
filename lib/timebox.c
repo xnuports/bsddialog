@@ -1,7 +1,7 @@
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
  *
- * Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2021-2026 Alfonso Sabato Siciliano
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -53,11 +53,9 @@ drawsquare(struct bsddialog_conf *conf, WINDOW *win, unsigned int value,
 		wattroff(win, t.dialog.arrowcolor);
 	}
 
-	if (focus)
-		wattron(win, t.menu.f_namecolor);
+	wattron(win, focus ? t.spinbox.f_color : t.spinbox.color);
 	mvwprintw(win, 1, 1, "%02u", value);
-	if (focus)
-		wattroff(win, t.menu.f_namecolor);
+	wattroff(win, focus ? t.spinbox.f_color : t.spinbox.color);
 
 	wnoutrefresh(win);
 }

@@ -5,7 +5,8 @@ Next Version 1.2
 
 	Library:
 	* add: theme.spinbox.f_color and theme.spinbox.color.
-	  Related dialogs: bsddialog_datebox(), bsddialog_calendar().
+	  Related dialogs: bsddialog_datebox(), bsddialog_calendar(), and
+	  bsddoalog_timebox().
 
 2026-01-23 Version 1.1.2
 
