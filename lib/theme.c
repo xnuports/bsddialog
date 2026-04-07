@@ -101,8 +101,8 @@ static struct bsddialog_theme blackwhite = {
 	.button.f_shortcutcolor = BLACK | A_UNDERLINE | A_BOLD,
 	.button.shortcutcolor   = WHITE | A_UNDERLINE | A_BOLD,
 
-	.spinbox.f_color = WHITE,
-	.spinbox.color   = BLACK
+	.spinbox.f_color = BLACK,
+	.spinbox.color   = WHITE
 };
 
 static struct bsddialog_theme flat = {
