@@ -814,13 +814,13 @@ int slider_builder(BUILDER_ARGS)
 {
 	bool resize;
 	int output;
-  char *unit;
+	char *unit;
 	unsigned int i, nblocks;
 	unsigned long length, start, end, (*blocks)[2];
 
 	if (argc < 5)
 		exit_error(true, "--slider requires: <unit> <lenght> <start> <end> <resize>");
-  unit = argv[0];
+	unit = argv[0];
 	length = strtoul(argv[1], NULL, 10);
 	start = strtoul(argv[2], NULL, 10);
 	end = strtoul(argv[3], NULL, 10);
