@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2026 Devin Teske <dteske@FreeBSD.org>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -76,6 +77,72 @@ struct bar {
 	int label;       /* rangebox and pause perc!=label */
 };
 
+static struct {
+	bool active;
+	bool sized;
+	struct dialog d;
+} pgauge;
+
+static void draw_bar(struct bar *b);
+static void update_barbox(struct dialog *d, struct bar *b, bool buttons);
+static int gauge_draw_bar_in_widget(struct dialog *d, unsigned int perc);
+
+static int
+gauge_repaint(unsigned int perc, bool resize)
+{
+	perc = MIN(perc, 100);
+
+	if (resize) {
+		if (dialog_size_position(&pgauge.d, HBOX, MIN_WBOX, NULL) != 0)
+			return (BSDDIALOG_ERROR);
+		if (dialog_place(&pgauge.d) != 0)
+			return (BSDDIALOG_ERROR);
+		pgauge.sized = true;
+	} else if (!pgauge.sized)
+		RETURN_ERROR("Gauge is not sized");
+
+	if (dialog_paint_frame(&pgauge.d) != 0)
+		return (BSDDIALOG_ERROR);
+	if (dialog_repaint_text(&pgauge.d, 0, 0, 0, HBOX) != 0)
+		return (BSDDIALOG_ERROR);
+	if (gauge_draw_bar_in_widget(&pgauge.d, perc) != 0)
+		return (BSDDIALOG_ERROR);
+
+	dialog_backdrop_sync();
+	if (pgauge.d.conf->shadow && pgauge.d.shadow != NULL) {
+		touchwin(pgauge.d.shadow);
+		wnoutrefresh(pgauge.d.shadow);
+	}
+	touchwin(pgauge.d.widget);
+	wnoutrefresh(pgauge.d.widget);
+
+	return (BSDDIALOG_OK);
+}
+
+static int
+gauge_draw_bar_in_widget(struct dialog *d, unsigned int perc)
+{
+	struct bar b;
+	WINDOW *bbox;
+
+	bbox = derwin(d->widget, HBOX, WBOX(d), d->h - BORDER - HBOX,
+	    BORDER + BARPADDING);
+	if (bbox == NULL)
+		RETURN_ERROR("Cannot build gauge bar");
+
+	draw_borders(d->conf, bbox, RAISED);
+	b.win = bbox;
+	b.y = b.x = 1;
+	b.w = WBAR(d);
+	b.fmt = "%3d%%";
+	b.perc = b.label = MIN((int)perc, 100);
+	b.toupdate = false;
+	draw_bar(&b);
+	delwin(bbox);
+
+	return (BSDDIALOG_OK);
+}
+
 static void draw_bar(struct bar *b)
 {
 	int barlen, xlabel;
@@ -115,15 +182,86 @@ static void update_barbox(struct dialog *d, struct bar *b, bool buttons)
 }
 
 int
+bsddialog_gauge_open(struct bsddialog_conf *conf, const char *text, int rows,
+    int cols, unsigned int perc)
+{
+	if (pgauge.active)
+		bsddialog_gauge_close();
+
+	if (prepare_dialog(conf, text, rows, cols, &pgauge.d) != 0)
+		return (BSDDIALOG_ERROR);
+	scrollok(stdscr, FALSE);
+	leaveok(stdscr, TRUE);
+	leaveok(pgauge.d.widget, TRUE);
+	syncok(pgauge.d.widget, TRUE);
+	if (pgauge.d.conf->shadow && pgauge.d.shadow != NULL) {
+		leaveok(pgauge.d.shadow, TRUE);
+		syncok(pgauge.d.shadow, TRUE);
+	}
+	pgauge.active = true;
+	pgauge.sized = false;
+
+	return (gauge_repaint(perc, true));
+}
+
+int
+bsddialog_gauge_update(const char *text, int rows, int cols,
+    unsigned int perc)
+{
+	if (!pgauge.active)
+		RETURN_ERROR("Gauge is not open");
+
+	pgauge.d.text = CHECK_STR(text);
+	(void)rows;
+	(void)cols;
+
+	return (gauge_repaint(perc, false));
+}
+
+void
+bsddialog_gauge_close(void)
+{
+	if (!pgauge.active)
+		return;
+
+	if (bsddialog_inmode())
+		end_dialog(&pgauge.d);
+	memset(&pgauge, 0, sizeof(pgauge));
+}
+
+void
+bsddialog_gauge_flush(void)
+{
+	if (!pgauge.active || !pgauge.sized)
+		return;
+
+	if (pgauge.d.conf->shadow && pgauge.d.shadow != NULL) {
+		touchwin(pgauge.d.shadow);
+		wnoutrefresh(pgauge.d.shadow);
+	}
+	touchwin(pgauge.d.widget);
+	wnoutrefresh(pgauge.d.widget);
+	untouchwin(stdscr);
+	doupdate();
+}
+
+int
 bsddialog_gauge(struct bsddialog_conf *conf, const char *text, int rows,
     int cols, unsigned int perc, int fd, const char *sep, const char *end)
 {
 	bool mainloop;
-	int fd2;
+	int fd2, retval;
 	FILE *input;
 	char inputbuf[2048], ntext[2048], *pntext;
 	struct bar b;
 	struct dialog d;
+
+	if (fd < 0) {
+		retval = bsddialog_gauge_open(conf, text, rows, cols, perc);
+		if (retval == BSDDIALOG_OK)
+			bsddialog_gauge_close();
+		return (retval);
+	}
 
 	if (prepare_dialog(conf, text, rows, cols, &d) != 0)
 		return (BSDDIALOG_ERROR);
@@ -147,21 +285,19 @@ bsddialog_gauge(struct bsddialog_conf *conf, const char *text, int rows,
 	while (mainloop) {
 		if (d.built) {
 			hide_dialog(&d);
-			refresh(); /* Important for decreasing screen */
+			dialog_flush(); /* Important for decreasing screen */
 		}
 		if (dialog_size_position(&d, HBOX, MIN_WBOX, NULL) != 0)
 			return (BSDDIALOG_ERROR);
 		if (draw_dialog(&d))
 			return (BSDDIALOG_ERROR);
-		if (d.built)
-			refresh(); /* fix grey lines expanding screen */
 		TEXTPAD(&d, HBOX);
 		update_barbox(&d, &b, false);
 		b.w = WBAR(&d);
 		b.perc = b.label = perc;
 		b.toupdate = true;
 		draw_bar(&b);
-		doupdate();
+		dialog_flush_overlay();
 		if (input == NULL) /* that is fd < 0 */
 			break;
 

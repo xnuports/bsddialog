@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2026 Devin Teske <dteske@FreeBSD.org>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -26,6 +27,7 @@
  */
 
 #include <curses.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "bsddialog.h"
@@ -51,6 +53,9 @@ int bsddialog_init_notheme(void)
 	error += cbreak();
 	error += noecho();
 	curs_set(0);
+	clearok(stdscr, FALSE);
+	scrollok(stdscr, FALSE);
+	leaveok(stdscr, TRUE);
 	if (error != OK) {
 		bsddialog_end();
 		RETURN_ERROR("Cannot init curses (keypad and cursor)");
@@ -87,12 +92,14 @@ int bsddialog_init(void)
 		in_bsddialog_mode = false;
 		return (BSDDIALOG_ERROR);
 	}
+	bsddialog_enter_alternate_screen();
 
 	return (BSDDIALOG_OK);
 }
 
 int bsddialog_end(void)
 {
+	dialog_backtitle_clear();
 	if (endwin() != OK)
 		RETURN_ERROR("Cannot end curses (endwin)");
 	in_bsddialog_mode = false;
@@ -100,20 +107,46 @@ int bsddialog_end(void)
 	return (BSDDIALOG_OK);
 }
 
+void
+bsddialog_keep_tite(void)
+{
+
+	bsddialog_cancel_alternate_screen();
+}
+
+void
+bsddialog_fill_backdrop(void)
+{
+
+	paint_screen_backdrop();
+	dialog_backtitle_paint();
+	/*
+	 * dlg_clear(3) fills stdscr(3) in memory only. Without untouchwin(3)
+	 * the next refresh(3) would flush a blue screen before the gauge is
+	 * copied into stdscr(3).
+	 */
+	untouchwin(stdscr);
+}
+
+void
+bsddialog_paint_screen(void)
+{
+
+	dialog_backdrop_sync();
+	dialog_flush();
+}
+
 int bsddialog_backtitle(struct bsddialog_conf *conf, const char *backtitle)
 {
 	CHECK_PTR(conf);
 
-	move(0, 1);
-	clrtoeol();
-	addstr(CHECK_STR(backtitle));
-	if (conf->no_lines != true) {
-		if (conf->ascii_lines)
-			mvhline(1, 1, '-', SCREENCOLS - 2);
-		else
-			mvhline_set(1, 1, WACS_HLINE, SCREENCOLS - 2);
-	}
-
+	/*
+	 * Remember text for dialog_backdrop_sync(3): the utility draws the
+	 * backtitle first, then draw_dialog(3) fills stdscr(3) with the themed
+	 * backdrop and would otherwise erase these lines.
+	 */
+	dialog_backtitle_set(conf, CHECK_STR(backtitle));
+	dialog_backtitle_paint();
 	wnoutrefresh(stdscr);
 
 	return (BSDDIALOG_OK);
@@ -124,7 +157,7 @@ int bsddialog_backtitle_rf(struct bsddialog_conf *conf, const char *backtitle)
 	int rv;
 
 	rv = bsddialog_backtitle(conf, backtitle);
-	doupdate();
+	dialog_flush_stdscr();
 
 	return (rv);
 }

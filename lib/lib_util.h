@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2026 Devin Teske <dteske@FreeBSD.org>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -128,6 +129,19 @@ bool shortcut_buttons(wint_t key, struct buttons *bs);
 
 /* widget utils */
 int hide_dialog(struct dialog *d);
+void dialog_flush_reset(void);
+void dialog_backdrop_sync(void);
+void dialog_flush(void);
+void dialog_flush_widget(struct dialog *d);
+void dialog_flush_overlay(void);
+void dialog_flush_stdscr(void);
+void dialog_backtitle_set(struct bsddialog_conf *conf, const char *backtitle);
+void dialog_backtitle_paint(void);
+void dialog_backtitle_clear(void);
+void paint_screen(chtype attr);
+void paint_screen_backdrop(void);
+void bsddialog_cancel_alternate_screen(void);
+void bsddialog_enter_alternate_screen(void);
 int f1help_dialog(struct bsddialog_conf *conf);
 
 void
@@ -139,6 +153,10 @@ update_box(struct bsddialog_conf *conf, WINDOW *win, int y, int x, int h, int w,
 
 void
 rtextpad(struct dialog *d, int ytext, int xtext, int upnotext, int downnotext);
+
+void
+textpad_to_widget(struct dialog *d, int ytext, int xtext, int upnotext,
+    int downnotext);
 
 /* (auto) sizing and (auto) position */
 int
@@ -160,6 +178,11 @@ int dialog_size_position(struct dialog *d, int hnotext, int minw, int *htext);
 /* dialog */
 void end_dialog(struct dialog *d);
 int draw_dialog(struct dialog *d);
+int dialog_repaint_frame(struct dialog *d);
+int dialog_place(struct dialog *d);
+int dialog_paint_frame(struct dialog *d);
+int dialog_repaint_text(struct dialog *d, int ytext, int xtext, int upnotext,
+    int downnotext);
 
 int
 prepare_dialog(struct bsddialog_conf *conf, const char *text, int rows,
