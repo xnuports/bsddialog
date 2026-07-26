@@ -12,7 +12,8 @@ set -x
 
 libpath=../lib
 examples="menu checklist radiolist mixedlist theme infobox yesno msgbox \
-datebox form timebox rangebox pause calendar gauge mixedgauge textbox slider"
+datebox form timebox rangebox pause calendar gauge persistent_gauge \
+mixedgauge textbox slider"
 
 rm -f $examples
 
