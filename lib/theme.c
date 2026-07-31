@@ -83,7 +83,7 @@ static struct bsddialog_theme blackwhite = {
 	.menu.sepdesccolor    = WHITE,
 
 	.form.f_fieldcolor    = BLACK,
-	.form.fieldcolor      = WHITE,
+	.form.fieldcolor      = WHITE  | A_UNDERLINE,
 	.form.readonlycolor   = WHITE,
 	.form.bottomdesccolor = WHITE,
 
