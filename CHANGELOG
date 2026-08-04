@@ -1,7 +1,7 @@
 Next Version 1.2
 
-	Improve theming for accessibility. Sponsored by The FreeBSD Foundation
-	for the Vision Accessibility project.
+	Improve theming as part of the Vision Accessibility project.
+	Sponsored by: The FreeBSD Foundation
 
 	Library:
 	* add: theme.spinbox.f_color and theme.spinbox.color.
