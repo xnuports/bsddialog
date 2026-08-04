@@ -8,6 +8,13 @@ Next Version 1.2
 	  Related dialogs: bsddialog_datebox(), bsddialog_calendar(), and
 	  bsddoalog_timebox().
 
+	Theme:
+	* improve the black and white theme.
+	* add new themes in the themes/ directory:
+	  - add: no-red (black-blue-cyan-white-yellow.conf)
+	  - add: no-yellow-no-blue (black-green-red-white.conf)
+	  - add: high-contrast (black-magenta-white-yellow.conf)
+
 2026-01-23 Version 1.1.2
 
 	fix: GNU makefiles installation.
