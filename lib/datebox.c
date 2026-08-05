@@ -145,7 +145,7 @@ static void datectl(enum operation op, int *yy, int *mm, int *dd)
 		}
 		break;
 	case DOWN_DAY:
-		if (*dd + 7 < ndays)
+		if (*dd + 7 <= ndays)
 			*dd += 7;
 		else {
 			if (*mm == 12) {
