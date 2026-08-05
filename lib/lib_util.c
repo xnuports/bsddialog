@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * Copyright (c) 2021-2025 Alfonso Sabato Siciliano
+ * Copyright (c) 2026 Devin Teske <dteske@FreeBSD.org>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -27,6 +28,7 @@
 
 #include <stdarg.h>
 #include <curses.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -35,6 +37,11 @@
 #include "bsddialog.h"
 #include "bsddialog_theme.h"
 #include "lib_util.h"
+
+#include <term.h>
+#ifdef buttons
+#undef buttons
+#endif
 
 /*
  * -1- Error and diagnostic
@@ -937,6 +944,211 @@ int dialog_size_position(struct dialog *d, int hnotext, int minw, int *htext)
 /*
  * -5- Widget components and utilities
  */
+static chtype
+screen_backdrop(void)
+{
+
+	return (t.screen.color);
+}
+
+void
+paint_screen(chtype attr)
+{
+	int col, row;
+
+	bkgd(attr);
+	for (row = 0; row < SCREENLINES; row++) {
+		for (col = 0; col < SCREENCOLS; col++)
+			mvwaddch(stdscr, row, col, ' ' | attr);
+	}
+}
+
+void
+paint_screen_backdrop(void)
+{
+
+	paint_screen(screen_backdrop());
+}
+
+void
+bsddialog_cancel_alternate_screen(void)
+{
+	/*
+	 * Leave alternate-screen buffer without refresh(3) or clear_screen.
+	 * refresh(3) here would push a blank frame into scrollback;
+	 * clear_screen would flush full-screen repaint before gauge exists.
+	 */
+	if ((!isatty(fileno(stdout)) && !isatty(fileno(stderr))) ||
+	    exit_ca_mode == NULL || exit_ca_mode[0] == '\0')
+		return;
+
+	(void)putp(exit_ca_mode);
+	enter_ca_mode = NULL;
+	exit_ca_mode = NULL;
+}
+
+void
+bsddialog_enter_alternate_screen(void)
+{
+
+	/*
+	 * Draw on the alternate-screen buffer so ncurses home+clear sequences
+	 * (CSI-H CSI-2J) never append to scrollback. bsdpv(3) uses
+	 * bsddialog_init_notheme(3) and optionally bsddialog_keep_tite(3)
+	 * instead.
+	 */
+	if ((!isatty(fileno(stdout)) && !isatty(fileno(stderr))) ||
+	    enter_ca_mode == NULL || enter_ca_mode[0] == '\0')
+		return;
+
+	(void)putp(enter_ca_mode);
+}
+
+static bool backdrop_synced;
+
+/*
+ * Backtitle is drawn on stdscr(3). dialog_backdrop_sync(3) fills the whole
+ * screen after bsddialog_backtitle(3) runs (utility order), so remember the
+ * text and repaint it after every full backdrop fill.
+ */
+static char *backtitle_text;
+static bool backtitle_ascii_lines;
+static bool backtitle_no_lines;
+static bool backtitle_active;
+
+void
+dialog_backtitle_clear(void)
+{
+
+	free(backtitle_text);
+	backtitle_text = NULL;
+	backtitle_ascii_lines = false;
+	backtitle_no_lines = false;
+	backtitle_active = false;
+}
+
+void
+dialog_backtitle_set(struct bsddialog_conf *conf, const char *backtitle)
+{
+
+	dialog_backtitle_clear();
+	if (conf == NULL || backtitle == NULL)
+		return;
+	backtitle_text = strdup(backtitle);
+	if (backtitle_text == NULL)
+		return;
+	backtitle_ascii_lines = conf->ascii_lines;
+	backtitle_no_lines = conf->no_lines;
+	backtitle_active = true;
+}
+
+void
+dialog_backtitle_paint(void)
+{
+
+	if (!backtitle_active || backtitle_text == NULL)
+		return;
+
+	move(0, 1);
+	clrtoeol();
+	addstr(backtitle_text);
+	if (backtitle_no_lines != true) {
+		if (backtitle_ascii_lines)
+			mvhline(1, 1, '-', SCREENCOLS - 2);
+		else
+			mvhline_set(1, 1, WACS_HLINE, SCREENCOLS - 2);
+	}
+}
+
+void
+dialog_backdrop_sync(void)
+{
+
+	if (backdrop_synced)
+		return;
+	/*
+	 * bkgd(3) at theme init only sets the attribute;
+	 * paint_screen_backdrop(3) fills stdscr(3) in memory. wnoutrefresh(3)
+	 * stdscr(3) must run before any other wnoutrefresh(3) in the same
+	 * frame; otherwise the sparse stdscr merge wipes dialog windows
+	 * already queued (calendar(3) would lose box while the blue backdrop
+	 * returned).
+	 *
+	 * Full-screen fill also erases any prior bsddialog_backtitle(3); paint
+	 * the remembered backtitle back onto the top lines before refresh.
+	 */
+	paint_screen_backdrop();
+	dialog_backtitle_paint();
+	wnoutrefresh(stdscr);
+	/*
+	 * Leave the backdrop in newscr(3) but do not keep stdscr(3) touched:
+	 * bkgd(3) on a touched stdscr(3) forces clear_screen into scrollback
+	 * on the next doupdate(3) (see bsddialog_fill_backdrop(3)).
+	 */
+	untouchwin(stdscr);
+	backdrop_synced = true;
+}
+
+void
+dialog_flush_reset(void)
+{
+
+	backdrop_synced = false;
+}
+
+void
+dialog_flush(void)
+{
+
+	/*
+	 * Match bsddialog_gauge_flush(3): untouchwin(3) stdscr(3) before
+	 * doupdate(3) so bkgd(3) does not force clear_screen (CSI-H CSI-2J)
+	 * into scrollback. Sync backdrop with dialog_backdrop_sync(3) from
+	 * draw_dialog(3) before queueing widget damage.
+	 */
+	untouchwin(stdscr);
+	doupdate();
+	untouchwin(stdscr);
+}
+
+void
+dialog_flush_widget(struct dialog *d)
+{
+
+	if (d->conf->shadow && d->shadow != NULL) {
+		touchwin(d->shadow);
+		wnoutrefresh(d->shadow);
+	}
+	touchwin(d->widget);
+	wnoutrefresh(d->widget);
+	dialog_flush();
+}
+
+void
+dialog_flush_overlay(void)
+{
+
+	/*
+	 * Flush after wnoutrefresh(3) on separate newwin(3) layers placed above
+	 * d->widget (calendar day grid, menu box, slider controls, ...). Do not
+	 * wnoutrefresh(3) the widget here (that merge would paint over them).
+	 */
+	dialog_flush();
+}
+
+void
+dialog_flush_stdscr(void)
+{
+
+	/*
+	 * Flush after an explicit wnoutrefresh(3) on stdscr(3) (backtitle,
+	 * bottom description). Do not untouchwin(3) before doupdate(3).
+	 */
+	doupdate();
+	if (backdrop_synced)
+		untouchwin(stdscr);
+}
+
 int hide_dialog(struct dialog *d)
 {
 	WINDOW *clear;
@@ -1028,7 +1240,9 @@ void
 update_box(struct bsddialog_conf *conf, WINDOW *win, int y, int x, int h, int w,
     enum elevation elev)
 {
-	wclear(win);
+	/* werase(3): see print_calendar(3) in datebox.c
+	 * (wclear(3) floods scrollback) */
+	werase(win);
 	wresize(win, h, w);
 	mvwin(win, y, x);
 	draw_borders(conf, win, elev);
@@ -1037,11 +1251,46 @@ update_box(struct bsddialog_conf *conf, WINDOW *win, int y, int x, int h, int w,
 void
 rtextpad(struct dialog *d, int ytext, int xtext, int upnotext, int downnotext)
 {
+	int dmaxcol, dmincol;
+
+	dmincol = BORDER + TEXTHMARGIN;
+	dmaxcol = dmincol + getmaxx(d->textpad) - xtext - 1;
 	pnoutrefresh(d->textpad, ytext, xtext,
 	    d->y + BORDER + upnotext,
-	    d->x + BORDER + TEXTHMARGIN,
+	    d->x + dmincol,
 	    d->y + d->h - 1 - downnotext - BORDER,
-	    d->x + d->w - TEXTHMARGIN - BORDER);
+	    d->x + dmaxcol);
+}
+
+void
+textpad_to_widget(struct dialog *d, int ytext, int xtext, int upnotext,
+    int downnotext)
+{
+	int dmaxcol, dmaxrow, dmincol, dminrow, row;
+
+	dminrow = BORDER + upnotext;
+	dmincol = BORDER + TEXTHMARGIN;
+	dmaxrow = d->h - 1 - downnotext - BORDER;
+	/*
+	 * Match the textpad width (d->w - BORDERS - TEXTHMARGINS). Using
+	 * d->w - TEXTHMARGIN - BORDER reads one source column past the pad;
+	 * copywin(3) then pulls garbage/reverse-video onto the widget row.
+	 */
+	dmaxcol = dmincol + getmaxx(d->textpad) - xtext - 1;
+
+	/*
+	 * Erase the widget text band before copywin(3). Overlay FALSE skips
+	 * blank source cells; without this, reverse-video residue can remain
+	 * when a prompt line shrinks (e.g. unbounded read-count vs pct bar).
+	 */
+	wattrset(d->widget, t.dialog.color);
+	for (row = dminrow; row <= dmaxrow; row++)
+		mvwhline(d->widget, row, dmincol, ' ',
+		    dmaxcol - dmincol + 1);
+
+	(void)copywin(d->textpad, d->widget, ytext, xtext, dminrow, dmincol,
+	    dmaxrow, dmaxcol, false);
+	wattrset(d->widget, t.dialog.color);
 }
 
 /*
@@ -1081,14 +1330,13 @@ static bool check_set_wtext_attr(WINDOW *win, wchar_t *wtext)
 
 	switch (wtext[2]) {
 	case L'n':
-		wattron(win, t.dialog.color);
-		wattrset(win, A_NORMAL);
+		wattrset(win, t.dialog.color);
 		break;
 	case L'b':
-		wattron(win, A_BOLD);
+		wattrset(win, t.dialog.color | A_BOLD);
 		break;
 	case L'B':
-		wattroff(win, A_BOLD);
+		wattrset(win, t.dialog.color);
 		break;
 	case L'd':
 		wattron(win, A_DIM);
@@ -1213,6 +1461,17 @@ print_textpad(struct bsddialog_conf *conf, WINDOW *pad, const char *text)
 			loop = false;
 			break;
 		case L'\n':
+			/*
+			 * When the line already fills the pad width (x == cols),
+			 * wmove(3)/wclrtoeol(3) would touch column cols (past the
+			 * last valid cell) and leave a reverse-video blank that
+			 * copywin(3) later copies onto the widget.
+			 */
+			if (x < cols) {
+				wmove(pad, y, x);
+				wattrset(pad, t.dialog.color);
+				wclrtoeol(pad);
+			}
 			x = 0;
 			y++;
 			j = -1;
@@ -1228,6 +1487,8 @@ print_textpad(struct bsddialog_conf *conf, WINDOW *pad, const char *text)
 			j = -1;
 			break;
 		case L' ':
+			wmove(pad, y, x);
+			mvwaddwch(pad, y, x, L' ');
 			x++;
 			if (x >= cols) {
 				x = 0;
@@ -1245,20 +1506,81 @@ print_textpad(struct bsddialog_conf *conf, WINDOW *pad, const char *text)
 		i++;
 	}
 
+	wattrset(pad, t.dialog.color);
+
 	free(wtext);
 	free(string);
 
 	return (0);
 }
 
-int draw_dialog(struct dialog *d)
+static void
+paint_shadow_lshape(WINDOW *win, int h, int w)
+{
+	int col, row, x0, y0;
+
+	if (win == NULL || h <= 0 || w <= 0)
+		return;
+
+	/*
+	 * The shadow window is the same size as the widget but offset
+	 * down/right by t.shadow.y/t.shadow.x. Only the bottom band and right
+	 * band of this window fall outside the widget on screen; the rest
+	 * overlaps widget interior. Leave those cells blank so wnoutrefresh(3)
+	 * does not paint black over the widget (e.g. a stray cell after full-
+	 * width prompt).
+	 */
+	y0 = h - (int)t.shadow.y;
+	if (y0 < 0)
+		y0 = 0;
+	x0 = w - (int)t.shadow.x;
+	if (x0 < 0)
+		x0 = 0;
+
+	/*
+	 * werase(3), not wclear(3): wclear(3) sets win->_clear and the next
+	 * wnoutrefresh(3) forces NewScreen(3)->_clear, so doupdate(3) emits
+	 * clear_screen (CSI-H CSI-2J); a full blue backdrop page in scrollback
+	 * before dialog is painted.
+	 */
+	werase(win);
+	for (row = y0; row < h; row++) {
+		for (col = 0; col < w; col++)
+			mvwaddch(win, row, col, ' ' | t.shadow.color);
+	}
+	for (row = 0; row < h; row++) {
+		for (col = x0; col < w; col++)
+			mvwaddch(win, row, col, ' ' | t.shadow.color);
+	}
+}
+
+int
+dialog_place(struct dialog *d)
+{
+
+	if (d->conf->shadow) {
+		wresize(d->shadow, d->h, d->w);
+		mvwin(d->shadow, d->y + t.shadow.y, d->x + t.shadow.x);
+		wbkgd(d->shadow, t.shadow.color);
+		paint_shadow_lshape(d->shadow, d->h, d->w);
+	}
+
+	wresize(d->widget, d->h, d->w);
+	mvwin(d->widget, d->y, d->x);
+	wbkgd(d->widget, t.dialog.color);
+
+	return (0);
+}
+
+int
+dialog_paint_frame(struct dialog *d)
 {
 	int wtitle, wbottomtitle;
 	cchar_t ts, ltee, rtee;
 
 	if (d->conf->ascii_lines) {
 		setcchar(&ts, L"-", 0, 0, NULL);
-		setcchar(&ltee, L"+", 0, 0,NULL);
+		setcchar(&ltee, L"+", 0, 0, NULL);
 		setcchar(&rtee, L"+", 0, 0, NULL);
 	} else {
 		ts = *WACS_HLINE;
@@ -1266,16 +1588,7 @@ int draw_dialog(struct dialog *d)
 		rtee = *WACS_RTEE;
 	}
 
-	if (d->conf->shadow) {
-		wclear(d->shadow);
-		wresize(d->shadow, d->h, d->w);
-		mvwin(d->shadow, d->y + t.shadow.y, d->x + t.shadow.x);
-		wnoutrefresh(d->shadow);
-	}
-
-	wclear(d->widget);
-	wresize(d->widget, d->h, d->w);
-	mvwin(d->widget, d->y, d->x);
+	werase(d->widget);
 	draw_borders(d->conf, d->widget, RAISED);
 
 	if (d->conf->title != NULL) {
@@ -1321,9 +1634,47 @@ int draw_dialog(struct dialog *d)
 		wattroff(d->widget, t.dialog.bottomtitlecolor);
 	}
 
+	return (0);
+}
+
+int
+dialog_repaint_frame(struct dialog *d)
+{
+
+	if (dialog_place(d) != 0)
+		return (BSDDIALOG_ERROR);
+	return (dialog_paint_frame(d));
+}
+
+int
+dialog_repaint_text(struct dialog *d, int ytext, int xtext, int upnotext,
+    int downnotext)
+{
+
+	werase(d->textpad);
+	wresize(d->textpad, 1, d->w - BORDERS - TEXTHMARGINS);
+	if (print_textpad(d->conf, d->textpad, d->text) != 0)
+		return (BSDDIALOG_ERROR);
+	textpad_to_widget(d, ytext, xtext, upnotext, downnotext);
+	d->built = true;
+
+	return (0);
+}
+
+int draw_dialog(struct dialog *d)
+{
+	if (dialog_repaint_frame(d) != 0)
+		return (BSDDIALOG_ERROR);
+	/*
+	 * Sync the backdrop after painting, immediately before wnoutrefresh(3)
+	 * on dialog windows (same order as bsddialog_gauge_draw(3)).
+	 */
+	dialog_backdrop_sync();
+	if (d->conf->shadow)
+		wnoutrefresh(d->shadow);
 	wnoutrefresh(d->widget);
 
-	wclear(d->textpad);
+	werase(d->textpad);
 	/* `infobox "" 0 2` fails but text is empty and textpad remains 1 1 */
 	wresize(d->textpad, 1, d->w - BORDERS - TEXTHMARGINS);
 
@@ -1357,6 +1708,8 @@ prepare_dialog(struct bsddialog_conf *conf, const char *text, int rows,
 	if ((d->widget = newwin(1, 1, 1, 1)) == NULL)
 		RETURN_ERROR("Cannot build WINDOW widget");
 	wbkgd(d->widget, t.dialog.color);
+	scrollok(d->widget, FALSE);
+	leaveok(d->widget, TRUE);
 
 	/* fake for textpad */
 	if ((d->textpad = newpad(1, 1)) == NULL)

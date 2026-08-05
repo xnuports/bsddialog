@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * Copyright (c) 2021-2026 Alfonso Sabato Siciliano
+ * Copyright (c) 2026 Devin Teske <dteske@FreeBSD.org>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -158,7 +159,7 @@ static struct bsddialog_theme flat = {
 };
 
 static void
-set_theme(struct bsddialog_theme *dst, struct bsddialog_theme *src)
+copy_theme(struct bsddialog_theme *dst, struct bsddialog_theme *src)
 {
 	dst->screen.color = src->screen.color;
 
@@ -209,7 +210,13 @@ set_theme(struct bsddialog_theme *dst, struct bsddialog_theme *src)
 
 	dst->spinbox.f_color = src->spinbox.f_color;
 	dst->spinbox.color   = src->spinbox.color;
+}
 
+static void
+set_theme(struct bsddialog_theme *dst, struct bsddialog_theme *src)
+{
+
+	copy_theme(dst, src);
 	bkgd(dst->screen.color);
 }
 
@@ -217,7 +224,7 @@ set_theme(struct bsddialog_theme *dst, struct bsddialog_theme *src)
 int bsddialog_get_theme(struct bsddialog_theme *theme)
 {
 	CHECK_PTR(theme);
-	set_theme(theme, &t);
+	copy_theme(theme, &t);
 
 	return (BSDDIALOG_OK);
 }
@@ -226,13 +233,15 @@ int bsddialog_set_theme(struct bsddialog_theme *theme)
 {
 	CHECK_PTR(theme);
 	set_theme(&t, theme);
-	wnoutrefresh(stdscr);
+	dialog_flush_reset();
 
 	return (BSDDIALOG_OK);
 }
 
-int bsddialog_set_default_theme(enum bsddialog_default_theme newtheme)
+static int
+install_default_theme(enum bsddialog_default_theme newtheme)
 {
+
 	if (newtheme == BSDDIALOG_THEME_3D) {
 		set_theme(&t, &flat);
 		t.dialog.lineraisecolor   =
@@ -248,7 +257,27 @@ int bsddialog_set_default_theme(enum bsddialog_default_theme newtheme)
 		    "to use enum bsddialog_default_theme",
 		    newtheme);
 	}
-	wnoutrefresh(stdscr);
+
+	return (BSDDIALOG_OK);
+}
+
+int bsddialog_set_default_theme(enum bsddialog_default_theme newtheme)
+{
+
+	if (install_default_theme(newtheme) != BSDDIALOG_OK)
+		return (BSDDIALOG_ERROR);
+	dialog_flush_reset();
+
+	return (BSDDIALOG_OK);
+}
+
+int
+bsddialog_set_default_theme_noflush(enum bsddialog_default_theme newtheme)
+{
+
+	if (install_default_theme(newtheme) != BSDDIALOG_OK)
+		return (BSDDIALOG_ERROR);
+	dialog_flush_reset();
 
 	return (BSDDIALOG_OK);
 }

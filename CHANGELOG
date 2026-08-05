@@ -7,6 +7,19 @@ Next Version 1.2
 	* add: theme.spinbox.f_color and theme.spinbox.color.
 	  Related dialogs: bsddialog_datebox(), bsddialog_calendar(), and
 	  bsddoalog_timebox().
+	* add: persistent gauge API for embedders that own the update loop
+	  (e.g. bsdpv): bsddialog_gauge_open(), bsddialog_gauge_update(),
+	  bsddialog_gauge_flush(), bsddialog_gauge_close(). Stock
+	  bsddialog_gauge() now uses the same lifecycle when fd < 0.
+	* add: embedder screen helpers: bsddialog_keep_tite(),
+	  bsddialog_fill_backdrop(), bsddialog_paint_screen(), and
+	  bsddialog_set_default_theme_noflush().
+	* add: scrollback-safe paint/flush path used by the persistent gauge:
+	  dialog_place(), dialog_paint_frame(), dialog_repaint_text(),
+	  dialog_backdrop_sync(), dialog_flush*(), prefer werase(3) over
+	  wclear(3), L-shaped shadow paint, untouchwin(3) stdscr(3) before
+	  doupdate(3). Addresses the gauge rewrite noted in 1.0.5 for the
+	  UART/scrollback refresh work.
 
 	Theme:
 	* improve the black and white theme.

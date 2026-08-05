@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * Copyright (c) 2021-2026 Alfonso Sabato Siciliano
+ * Copyright (c) 2026 Devin Teske <dteske@FreeBSD.org>
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -176,6 +177,9 @@ struct bsddialog_formitem {
 
 int bsddialog_init(void);
 int bsddialog_init_notheme(void);
+void bsddialog_keep_tite(void);
+void bsddialog_fill_backdrop(void);
+void bsddialog_paint_screen(void);
 bool bsddialog_inmode(void);
 int bsddialog_end(void);
 int bsddialog_backtitle(struct bsddialog_conf *conf, const char *backtitle);
@@ -207,6 +211,20 @@ bsddialog_form(struct bsddialog_conf *conf, const char *text, int rows,
 int
 bsddialog_gauge(struct bsddialog_conf *conf, const char *text, int rows,
     int cols, unsigned int perc, int fd, const char *sep, const char *end);
+
+int
+bsddialog_gauge_open(struct bsddialog_conf *conf, const char *text, int rows,
+    int cols, unsigned int perc);
+
+int
+bsddialog_gauge_update(const char *text, int rows, int cols,
+    unsigned int perc);
+
+void
+bsddialog_gauge_close(void);
+
+void
+bsddialog_gauge_flush(void);
 
 int
 bsddialog_infobox(struct bsddialog_conf *conf, const char *text, int rows,
