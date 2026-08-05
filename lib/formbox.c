@@ -94,7 +94,7 @@ build_privateform(struct bsddialog_conf*conf, unsigned int nitems,
 {
 	bool insecurecursor;
 	int mbchsize;
-	unsigned int i, j, itemybeg, itemxbeg, tmp;
+	unsigned int i, j, itemybeg, itemxbeg, tmp, item_free_count;
 	wchar_t *winit;
 	struct privateitem *item;
 
@@ -128,6 +128,7 @@ build_privateform(struct bsddialog_conf*conf, unsigned int nitems,
 	f->pritems = malloc(f->nitems * sizeof(struct privateitem));
 	if (f->pritems == NULL)
 		RETURN_ERROR("Cannot allocate internal form.pritems");
+	item_free_count = 0;
 	f->hasbottomdesc = false;
 	f->h = f->w = f->minviewrows = 0;
 	for (i = 0; i < f->nitems; i++) {
@@ -154,16 +155,27 @@ build_privateform(struct bsddialog_conf*conf, unsigned int nitems,
 
 		item->maxletters = items[i].maxvaluelen;
 		item->privwbuf = calloc(item->maxletters + 1, sizeof(wchar_t));
-		if (item->privwbuf == NULL)
-			RETURN_ERROR("Cannot allocate item private buffer");
-		memset(item->privwbuf, 0, item->maxletters + 1);
-		item->pubwbuf = calloc(item->maxletters + 1, sizeof(wchar_t));
-		if (item->pubwbuf == NULL)
-			RETURN_ERROR("Cannot allocate item private buffer");
-		memset(item->pubwbuf, 0, item->maxletters + 1);
+		if (item->privwbuf == NULL) {
+			set_error_string("Cannot allocate item private buffer");
 
-		if ((winit = alloc_mbstows(CHECK_STR(items[i].init))) == NULL)
-			RETURN_ERROR("Cannot allocate item.init in wchar_t*");
+			goto err_free_pritems;
+		}
+		memset(item->privwbuf, 0, item->maxletters + 1);
+		++item_free_count;
+		item->pubwbuf = calloc(item->maxletters + 1, sizeof(wchar_t));
+		if (item->pubwbuf == NULL) {
+			set_error_string("Cannot allocate item private buffer");
+
+			goto err_free_pritems;
+		}
+		memset(item->pubwbuf, 0, item->maxletters + 1);
+		++item_free_count;
+
+		if ((winit = alloc_mbstows(CHECK_STR(items[i].init))) == NULL) {
+			set_error_string("Cannot allocate item.init in wchar_t*");
+
+			goto err_free_pritems;
+		}
 		wcsncpy(item->privwbuf, winit, item->maxletters);
 		wcsncpy(item->pubwbuf, winit, item->maxletters);
 		free(winit);
@@ -209,6 +221,18 @@ build_privateform(struct bsddialog_conf*conf, unsigned int nitems,
 	}
 
 	return (0);
+
+err_free_pritems:
+    for (i = 0; i < item_free_count; i++) {
+        if ((i & 1) == 0) {
+            free(f->pritems[i].privwbuf);
+        } else {
+            free(f->pritems[i].pubwbuf);
+        }
+    }
+    free(f->pritems);
+
+    return (BSDDIALOG_ERROR);
 }
 
 static bool fieldctl(struct privateitem *item, enum field_action act)
@@ -689,11 +713,17 @@ bsddialog_form(struct bsddialog_conf *conf, const char *text, int rows,
 	if (build_privateform(conf, nitems, items, &form) != 0)
 		return (BSDDIALOG_ERROR);
 
-	if ((form.box = newwin(1, 1, 1, 1)) == NULL)
-		RETURN_ERROR("Cannot build WINDOW form box");
+	if ((form.box = newwin(1, 1, 1, 1)) == NULL) {
+		set_error_string("Cannot build WINDOW form box");
+
+		goto err_free_form;
+	}
 	wbkgd(form.box, t.dialog.color);
-	if ((form.pad = newpad(1, 1)) == NULL)
-		RETURN_ERROR("Cannot build WINDOW form pad");
+	if ((form.pad = newpad(1, 1)) == NULL) {
+		set_error_string("Cannot build WINDOW form pad");
+
+		goto err_free_form;
+	}
 	wbkgd(form.pad, t.dialog.color);
 
 	set_first_with_default(&form, focusitem);
@@ -708,7 +738,7 @@ bsddialog_form(struct bsddialog_conf *conf, const char *text, int rows,
 
 	form.formheight = formheight;
 	if (form_draw(&d, false, &form, focusinform) != 0)
-		return (BSDDIALOG_ERROR);
+	    goto err_free_form;
 
 	changeitem = switchfocus = false;
 	loop = true;
@@ -851,12 +881,12 @@ bsddialog_form(struct bsddialog_conf *conf, const char *text, int rows,
 				loop = false;
 			}
 			if (form_draw(&d, true, &form, focusinform) != 0)
-				return (BSDDIALOG_ERROR);
+			    goto err_free_form;
 			break;
 		case KEY_CTRL('l'):
 		case KEY_RESIZE:
 			if (form_draw(&d, true, &form, focusinform) != 0)
-				return (BSDDIALOG_ERROR);
+			    goto err_free_form;
 			break;
 		default:
 			if (wchtype == KEY_CODE_YES)
@@ -923,7 +953,7 @@ bsddialog_form(struct bsddialog_conf *conf, const char *text, int rows,
 	curs_set(0);
 
 	if (return_values(conf, &form, items) == BSDDIALOG_ERROR)
-		return (BSDDIALOG_ERROR);
+	    goto err_free_form;
 
 	if (focusitem != NULL)
 		*focusitem = form.sel;
@@ -939,6 +969,16 @@ bsddialog_form(struct bsddialog_conf *conf, const char *text, int rows,
 	delwin(form.pad);
 	delwin(form.box);
 	end_dialog(&d);
+	free(form.pritems);
 
 	return (retval);
+
+err_free_form:
+    for (i = 0; i < nitems; i++) {
+		free(form.pritems[i].privwbuf);
+		free(form.pritems[i].pubwbuf);
+	}
+    free(form.pritems);
+
+    return (BSDDIALOG_ERROR);
 }
